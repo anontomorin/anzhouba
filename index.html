@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>琉璃庙镇·安州坝村全域旅游智慧导览</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "微软雅黑", "思源黑体", sans-serif;
+        }
+        /* ===================== 全局页面背景（完全贴合原图山林绿色，填充全部空白） ===================== */
+        body {
+            background: linear-gradient(135deg, #e6f4ea 0%, #f0f7f3 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .whole-page {
+            width: 100%;
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        /* ===================== 【顶部通栏标题区】新增填充模块 ===================== */
+        .top-header-box {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            padding: 22px 30px;
+            box-shadow: 0 4px 15px rgba(42, 92, 68, 0.1);
+            border: 1px solid rgba(56, 127, 87, 0.15);
+        }
+        .top-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2a5c44;
+            text-align: center;
+            margin-bottom: 12px;
+        }
+        .top-desc {
+            font-size: 14px;
+            color: #387f57;
+            line-height: 1.6;
+            text-align: center;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        /* ===================== 中间主体三栏布局（左右侧边栏+中间导览图） ===================== */
+        .main-body {
+            display: flex;
+            gap: 25px;
+            width: 100%;
+        }
+        /* 通用侧边栏卡片统一样式 */
+        .side-box {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .side-card {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(42, 92, 68, 0.1);
+            border: 1px solid rgba(56, 127, 87, 0.15);
+        }
+        .card-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2a5c44;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(56, 127, 87, 0.2);
+        }
+        .card-text {
+            font-size: 13.5px;
+            color: #387f57;
+            line-height: 1.7;
+            margin-bottom: 8px;
+        }
+        .tag-item {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            margin: 4px;
+        }
+        /* 侧边栏标签颜色严格匹配原图点位色系 */
+        .tag-minsu { background: #fff2e6; color: #f2992e; border: 1px solid #f2992e40; }
+        .tag-public { background: #fee; color: #c0392b; border: 1px solid #c0392b40; }
+        .tag-wild { background: #e6f3ff; color: #2980b9; border: 1px solid #2980b940; }
+        .tag-forest { background: #eaf7ef; color: #27ae60; border: 1px solid #27ae6040; }
+
+        /* ===================== 中间核心导览图容器（修复缩放显示不全+全设备适配） ===================== */
+        .map-container {
+            flex: 3;
+            position: relative;
+            aspect-ratio: 1 / 1;
+            min-height: 400px;
+            max-height: 800px;
+            background: url('./map.jpg') center center / contain no-repeat;
+            background-origin: content-box;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 6px 20px rgba(42, 92, 68, 0.15);
+            border: 1px solid rgba(56, 127, 87, 0.2);
+        }
+
+        /* ===================== 【修复：重新添加点位基本样式】 ===================== */
+        /* 通用点位样式：所有标记点，中心点精准锚定，之前全部精准坐标完全保留 */
+        .point {
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            z-index: 10;
+            transition: all 0.2s ease;
+        }
+        .point:hover {
+            transform: translate(-50%, -50%) scale(1.15);
+        }
+        /* 分类颜色 1:1完全匹配你原图图例 */
+        .minsu { background-color: #f2992e; }    /* 橙色 - 民宿 */
+        .public { background-color: #c0392b; }   /* 红色 - 公共配套 */
+        .wild { background-color: #2980b9; }     /* 蓝色 - 野游露营 */
+        .forest { background-color: #27ae60; }    /* 绿色 - 林下资源 */
+
+        /* 左上角 N 北向指南针（响应式尺寸） */
+        .north-compass {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            width: 40px;
+            height: 40px;
+            background-color: #ffffff;
+            border: 2px solid #cccccc;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+        }
+        .north-compass span {
+            font-size: 16px;
+            font-weight: bold;
+            color: #c0392b;
+        }
+
+        /* 底部分类筛选按钮栏（响应式适配） */
+        .filter-bar {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(6px);
+            padding: 6px 10px;
+            border-radius: 30px;
+            z-index: 100;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 90%;
+        }
+        .filter-btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 20px;
+            background-color: #ffffff;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+        .filter-btn.active {
+            background-color: #27ae60;
+            color: #ffffff;
+        }
+
+        /* 底部功能图例栏（响应式适配） */
+        .legend-bar {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(6px);
+            padding: 8px 14px;
+            border-radius: 20px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+            z-index: 100;
+            max-width: 90%;
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            color: #333333;
+            white-space: nowrap;
+        }
+        .legend-color {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            border: 1px solid #eee;
+        }
+
+        /* 点位点击详情弹窗卡片（新增边界检测，防止超出地图） */
+        .popup-card {
+            position: absolute;
+            background: #ffffff;
+            padding: 12px 16px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            z-index: 1000;
+            min-width: 200px;
+            max-width: 280px;
+            display: none;
+        }
+        .popup-card h4 {
+            font-size: 15px;
+            margin-bottom: 5px;
+            color: #222;
+        }
+        .popup-card p {
+            font-size: 12px;
+            color: #555;
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+        /* 一键导航按钮 */
+        .nav-btn {
+            display: block;
+            text-align: center;
+            background-color: #27ae60;
+            color: #ffffff;
+            padding: 6px 0;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+        .nav-btn:hover {
+            background-color: #219653;
+        }
+
+        /* ===================== 【底部通栏页脚】新增填充模块 ===================== */
+        .bottom-footer {
+            background: rgba(255, 255, 255, 0.94);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            padding: 20px 30px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(42, 92, 68, 0.1);
+            border: 1px solid rgba(56, 127, 87, 0.15);
+        }
+        .footer-text {
+            font-size: 12.5px;
+            color: #387f57;
+            line-height: 1.6;
+        }
+
+        /* ===================== 响应式适配：平板（768px-1200px） ===================== */
+        @media (max-width: 1200px) {
+            .main-body {
+                flex-wrap: wrap;
+            }
+            .side-box {
+                flex: 1 1 300px;
+            }
+            .map-container {
+                flex: 2 1 500px;
+                order: -1; /* 地图优先显示在最上方 */
+            }
+        }
+
+        /* ===================== 响应式适配：手机（≤768px） ===================== */
+        @media (max-width: 768px) {
+            body {
+                padding: 12px;
+            }
+            .whole-page {
+                gap: 15px;
+            }
+            .top-header-box {
+                padding: 16px 20px;
+            }
+            .top-title {
+                font-size: 20px;
+            }
+            .top-desc {
+                font-size: 13px;
+            }
+            .main-body {
+                flex-direction: column;
+                gap: 15px;
+            }
+            .map-container {
+                flex: none;
+                width: 100%;
+                aspect-ratio: 4 / 3; /* 手机端用4:3比例更合适 */
+                min-height: 300px;
+                max-height: 500px;
+            }
+            .side-card {
+                padding: 16px;
+            }
+            .bottom-footer {
+                padding: 16px 20px;
+            }
+            .footer-text {
+                font-size: 11.5px;
+            }
+        }
+
+        /* ===================== 响应式适配：超小屏（≤480px） ===================== */
+        @media (max-width: 480px) {
+            .map-container {
+                aspect-ratio: 1 / 1;
+                min-height: 280px;
+            }
+            .north-compass {
+                width: 32px;
+                height: 32px;
+                top: 12px;
+                left: 12px;
+            }
+            .north-compass span {
+                font-size: 14px;
+            }
+            .filter-bar {
+                bottom: 70px;
+                padding: 5px 8px;
+            }
+            .filter-btn {
+                padding: 5px 10px;
+                font-size: 11px;
+            }
+            .legend-bar {
+                bottom: 12px;
+                padding: 6px 12px;
+            }
+            .legend-item {
+                font-size: 10.5px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="whole-page">
+    <!-- ===================== 顶部通栏标题+简介 新增填充区域 ===================== -->
+    <div class="top-header-box">
+        <div class="top-title">🏞️ 北京怀柔·安州坝村全域旅游智慧导览图</div>
+        <div class="top-desc">
+            安州坝村位于怀柔区琉璃庙镇，坐落于白河河畔，山林环抱、田园错落，村内民宿资源丰富，兼具滨水野游、山林采摘、乡村休闲多重游玩体验，是京郊短途康养度假、户外休闲的优质目的地。本导览涵盖全村全部民宿、公共配套、野游露营、林下采摘全资源点位，支持点位查询、详情查看、一键自驾导航。
+        </div>
+    </div>
+
+    <!-- ===================== 中间主体三栏布局：左信息栏 + 中间导览图 + 右信息栏 ===================== -->
+    <div class="main-body">
+        <!-- 左侧信息侧边栏 新增填充 -->
+        <div class="side-box">
+            <div class="side-card">
+                <div class="card-title">🏡 村落概况</div>
+                <p class="card-text">安州坝村地处怀柔北部山区，紧邻G111京加路，白河蜿蜒穿境而过。村落整体民居排布规整，乡村风貌保存完好，依托周边山林、河道自然生态，发展出成熟的乡村民宿旅游产业。</p>
+                <p class="card-text">村内生态环境优越，山林物产丰富，四季皆有不同游玩景致。</p>
+            </div>
+            <div class="side-card">
+                <div class="card-title">🚗 出行游玩须知</div>
+                <p class="card-text">1. 自驾优先：村内配套免费公共停车场，导航可直达各个点位</p>
+                <p class="card-text">2. 河道游玩请爱护水环境，露营野餐请带走全部垃圾</p>
+                <p class="card-text">3. 山林采摘请遵从时令，文明采摘，不随意破坏植被</p>
+                <p class="card-text">4. 山区昼夜温差大，出行建议备好防风保暖衣物</p>
+            </div>
+            <div class="side-card">
+                <div class="card-title">📌 资源分类速览</div>
+                <div>
+                    <span class="tag-item tag-minsu">民宿居住</span>
+                    <span class="tag-item tag-public">公共配套</span>
+                    <span class="tag-item tag-wild">滨水野游</span>
+                    <span class="tag-item tag-forest">林下采摘</span>
+                </div>
+                <p class="card-text" style="margin-top:10px">点击底部筛选按钮，可单独查看对应类型全部游玩点位</p>
+            </div>
+        </div>
+
+        <!-- 中间核心导览图（所有原有精准点位、内部全部UI、全部交互功能100%完全原样保留） -->
+        <div class="map-container" id="mapBox">
+            <!-- 左上角 北向N指南针 -->
+            <div class="north-compass">
+                <span>N</span>
+            </div>
+
+            <!-- 底部分类筛选按钮 -->
+            <div class="filter-bar">
+                <button class="filter-btn active" onclick="filterPoint('all')">全部</button>
+                <button class="filter-btn" onclick="filterPoint('minsu')">民宿</button>
+                <button class="filter-btn" onclick="filterPoint('public')">公共</button>
+                <button class="filter-btn" onclick="filterPoint('wild')">野游</button>
+                <button class="filter-btn" onclick="filterPoint('forest')">林下</button>
+            </div>
+
+            <!-- 底部功能图例 -->
+            <div class="legend-bar">
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #f2992e;"></div>
+                    <span>民宿</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #c0392b;"></div>
+                    <span>公共</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #2980b9;"></div>
+                    <span>野游</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #27ae60;"></div>
+                    <span>林下</span>
+                </div>
+            </div>
+
+            <!-- 点位详情弹窗 -->
+            <div class="popup-card" id="popup"></div>
+
+            <!-- 🟠 民宿类（橙色）全部点位 -->
+            <div class="point minsu" style="top: 27%; left: 48%;" data-name="北京故里民宿" data-desc="复古国风精品民宿，自带休闲庭院，适合休闲度假、庭院小聚"></div>
+            <div class="point minsu" style="top: 32%; left: 52%;" data-name="颜溪别苑民宿" data-desc="村内高端精品山景民宿，院落静谧，私密度假体验佳"></div>
+            <div class="point minsu" style="top: 42%; left: 42%;" data-name="北京相芹亮雪民宿" data-desc="临琉璃河河畔农家民宿，主打本地原生态农家特色餐饮"></div>
+            <div class="point minsu" style="top: 48%; left: 35%;" data-name="闲鹤琉璃民宿" data-desc="田园乡村风民宿，坐落村落主街巷，出行游玩便捷"></div>
+            <div class="point minsu" style="top: 54%; left: 38%;" data-name="北京山间云驿民宿" data-desc="庭院式山居民宿，空间开阔，适合好友小聚、团体休闲旅居"></div>
+            <div class="point minsu" style="top: 58%; left: 32%;" data-name="北京怀柔白河湾偶得山舍民宿" data-desc="临河轻奢小院，紧邻琉璃河，亲水观景、亲子游玩优选院落"></div>
+            <div class="point minsu" style="top: 63%; left: 36%;" data-name="北京自在观澜民宿" data-desc="河畔观景主题民宿，院内视野开阔，沉浸式乡村旅居"></div>
+            <div class="point minsu" style="top: 69%; left: 45%;" data-name="扎扎民宿" data-desc="村内高性价比温馨民宿，基础配套齐全，性价比旅居首选"></div>
+            <div class="point minsu" style="top: 75%; left: 30%;" data-name="云集民宿" data-desc="村落南侧院落民宿，居住空间宽敞，周边环境安静宜居"></div>
+
+            <!-- 🔴 公共配套类（红色）全部点位 -->
+            <div class="point public" style="top: 20%; left: 62%;" data-name="西湾子休闲产业公园" data-desc="村上游山林休闲公园，户外徒步、森林吸氧、郊野休憩场地"></div>
+            <div class="point public" style="top: 50%; left: 50%;" data-name="安州坝村村民委员会" data-desc="村庄行政服务中心，官方游客咨询、便民服务综合站点"></div>
+            <div class="point public" style="top: 58%; left: 60%;" data-name="安州坝集市停车场" data-desc="村内大型免费公共停车场，自驾游客专属停靠站点"></div>
+            <div class="point public" style="top: 38%; left: 65%;" data-name="安州坝村民俱乐部" data-desc="村民休闲活动中心，村内游客集散、综合服务中心"></div>
+
+            <!-- 🔵 野游露营类（蓝色）全部点位 -->
+            <div class="point wild" style="top: 48%; left: 22%;" data-name="琉璃河浅滩露营区" data-desc="村庄西侧天然河道浅滩，亲水野餐、溪边露营，游玩请爱护生态、带走垃圾"></div>
+
+            <!-- 🟢 林下采摘类（绿色）全部点位 -->
+            <div class="point forest" style="top: 25%; left: 58%;" data-name="百年板栗采摘林" data-desc="村东原生古板栗林区，百年老树成片，每年9月秋季成熟采摘季"></div>
+            <div class="point forest" style="top: 35%; left: 55%;" data-name="山野林果山野菜采摘区" data-desc="村东山林原生野果、时令山野菜原生态采摘区域，四季山野物产丰富"></div>
+        </div>
+
+        <!-- 右侧信息侧边栏 新增填充 -->
+        <div class="side-box">
+            <div class="side-card">
+                <div class="card-title">🗺️ 推荐游玩路线</div>
+                <p class="card-text"><b>一日休闲游玩路线</b></p>
+                <p class="card-text">村口停车场 → 村内民宿游览入住 → 白河浅滩滨水休闲 → 山林步道徒步 → 返程</p>
+                <p class="card-text"><b>深度采摘度假路线</b></p>
+                <p class="card-text">西湾子休闲公园 → 村东山林采摘区 → 村内民宿食宿 → 河道露营休闲</p>
+            </div>
+            <div class="side-card">
+                <div class="card-title">🍂 四季游玩时令</div>
+                <p class="card-text"><b>春季</b>：山林踏青、山野菜采摘、乡村踏青</p>
+                <p class="card-text"><b>夏季</b>：白河滨水避暑、溪边露营、林间纳凉</p>
+                <p class="card-text"><b>秋季</b>：板栗果实采摘、山林秋景徒步（最佳季节）</p>
+                <p class="card-text"><b>冬季</b>：乡村暖居度假、静谧山野休闲</p>
+            </div>
+            <div class="side-card">
+                <div class="card-title">🛣️ 自驾出行指南</div>
+                <p class="card-text">导航定位：北京怀柔区安州坝村</p>
+                <p class="card-text">主干道：G111京加路直达村口，交通便捷</p>
+                <p class="card-text">停车：村内集市停车场免费对外开放，自驾游客可停靠</p>
+                <p class="card-text">村内所有点位，均可点击弹窗一键导航直达</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================== 底部通栏页脚 新增填充区域 ===================== -->
+    <div class="bottom-footer">
+        <div class="footer-text">
+            安州坝村全域旅游智慧导览系统 | 京郊乡村旅游公益导览平台<br>
+            所有点位信息仅供游玩参考，爱护乡村生态，文明出游、无痕露营
+        </div>
+    </div>
+</div>
+
+<script>
+    const allPoints = document.querySelectorAll('.point');
+    const popup = document.getElementById('popup');
+    const mapBox = document.getElementById('mapBox');
+
+    // 1. 点位点击弹窗功能：修复定位+新增边界检测
+    allPoints.forEach(point => {
+        point.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const pointName = this.dataset.name;
+            const pointDesc = this.dataset.desc;
+            
+            // 获取地图容器相对于视口的位置
+            const rect = mapBox.getBoundingClientRect();
+            // 计算点击位置相对于地图容器的坐标
+            let x = e.clientX - rect.left;
+            let y = e.clientY - rect.top;
+
+            popup.innerHTML = `
+                <h4>${pointName}</h4>
+                <p>${pointDesc}</p>
+                <a class="nav-btn" href="https://uri.amap.com/marker?position=116.6702,40.6555&name=${encodeURIComponent(pointName)}" target="_blank">🚗 一键导航前往</a>
+            `;
+            popup.style.display = 'block';
+            
+            // 弹窗边界检测，确保永远不超出地图容器
+            const popupWidth = popup.offsetWidth;
+            const popupHeight = popup.offsetHeight;
+            const mapWidth = mapBox.clientWidth;
+            const mapHeight = mapBox.clientHeight;
+            
+            // 右边界检测
+            if (x + popupWidth + 15 > mapWidth) {
+                x = x - popupWidth - 30;
+            }
+            // 下边界检测
+            if (y + popupHeight + 15 > mapHeight) {
+                y = y - popupHeight - 30;
+            }
+            // 左边界检测
+            if (x < 15) {
+                x = 15;
+            }
+            // 上边界检测
+            if (y < 15) {
+                y = 15;
+            }
+
+            popup.style.left = x + 'px';
+            popup.style.top = y + 'px';
+        });
+    });
+
+    // 点击地图空白区域，自动关闭详情弹窗
+    mapBox.addEventListener('click', () => {
+        popup.style.display = 'none';
+    });
+
+    // 2. 分类筛选核心功能：点击按钮，仅显示对应分类点位
+    function filterPoint(type) {
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.classList.remove('active');
+        });
+        event.target.classList.add('active');
+
+        allPoints.forEach(point => {
+            if (type === 'all') {
+                point.style.display = 'block';
+            } else {
+                point.style.display = point.classList.contains(type) ? 'block' : 'none';
+            }
+        });
+    }
+
+    // 3. 窗口缩放时自动关闭弹窗，避免位置错乱
+    window.addEventListener('resize', () => {
+        popup.style.display = 'none';
+    });
+</script>
+</body>
+</html>
